@@ -1,0 +1,1 @@
+{"app":"sistema-kpi","version":1,"descripcion":"Datos de ejemplo. En la app se generan con el botón Activar demo.","areas":["Académica","Administración","Finanzas"],"periodos":["2026-T1","2026-T2","2026-T3","2026-T4"],"nota":"Los datos demo se crean desde Configuración lateral con validaciones y cálculos reales."}

@@ -1,0 +1,1 @@
+{"name":"sistema-kpi","version":"1.0.0","private":true,"description":"Sistema de Gestión y Monitoreo de Indicadores KPI (estático, IndexedDB)","scripts":{"start":"python -m http.server 8080","serve":"npx --yes serve -l 8080 ."},"license":"MIT"}

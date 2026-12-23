@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Gestión y Monitoreo de Indicadores KPI</title>
+<meta name="description" content="Sistema local de gestión y monitoreo de indicadores KPI. Funciona sin backend, con IndexedDB.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/responsive.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+</head>
+<body>
+<div id="app-loader" class="app-loader" role="status" aria-label="Cargando aplicación">
+  <div class="loader-card"><div class="loader-spinner"></div><p>Iniciando sistema KPI…</p></div>
+</div>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+    <div class="sidebar-brand">
+      <div class="brand-logo" id="brandLogo" aria-hidden="true"><i data-lucide="bar-chart-3"></i></div>
+      <div class="brand-text"><strong id="brandName">Sistema KPI</strong><small id="brandSub">Gestión institucional</small></div>
+      <button class="icon-btn sidebar-collapse" id="btnCollapse" title="Contraer menú" aria-label="Contraer menú"><i data-lucide="chevrons-left"></i></button>
+    </div>
+    <nav class="sidebar-nav" id="mainNav">
+      <button data-view="dashboard" class="nav-item active"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
+      <button data-view="especialistas" class="nav-item"><i data-lucide="users"></i><span>Especialistas</span></button>
+      <button data-view="indicadores" class="nav-item"><i data-lucide="target"></i><span>Indicadores KPI</span></button>
+      <button data-view="resultados" class="nav-item"><i data-lucide="clipboard-check"></i><span>Registrar resultados</span></button>
+      <button data-view="importar" class="nav-item"><i data-lucide="file-up"></i><span>Importar archivos</span></button>
+      <button data-view="evidencias" class="nav-item"><i data-lucide="folder-open"></i><span>Evidencias</span></button>
+      <button data-view="reportes" class="nav-item"><i data-lucide="file-text"></i><span>Reportes</span></button>
+      <button data-view="historial" class="nav-item"><i data-lucide="history"></i><span>Historial</span></button>
+      <button data-view="notificaciones" class="nav-item"><i data-lucide="bell"></i><span>Notificaciones</span><em class="nav-badge hidden" id="navNotifBadge">0</em></button>
+      <button data-view="configuracion" class="nav-item"><i data-lucide="settings"></i><span>Configuración</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="demo-box" id="demoBox">
+        <p><strong>Modo demostración</strong></p>
+        <p class="muted">Datos ficticios para probar el sistema.</p>
+        <div class="row"><button class="btn btn-sm btn-outline" id="btnDemoLoad">Activar demo</button>
+        <button class="btn btn-sm btn-ghost hidden" id="btnDemoClear">Eliminar demo</button></div>
+      </div>
+      <p class="muted small">Almacenamiento local (IndexedDB)</p>
+    </div>
+  </aside>
+  <div class="sidebar-overlay hidden" id="sidebarOverlay"></div>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="btnMenu" aria-label="Abrir menú"><i data-lucide="menu"></i></button>
+      <div class="topbar-title"><h1 id="viewTitle">Panel de Control</h1><p id="viewSubtitle" class="muted">Monitorea el desempeño y cumplimiento de los indicadores institucionales en tiempo real.</p></div>
+      <div class="topbar-actions">
+        <label class="searchbox"><i data-lucide="search"></i><input id="globalSearch" type="search" placeholder="Buscar indicador, especialista…" aria-label="Buscador general"></label>
+        <select id="periodSelect" class="input" aria-label="Selector de periodo"><option value="">Todos los periodos</option></select>
+        <button class="icon-btn" id="btnNotif" title="Notificaciones" aria-label="Notificaciones"><i data-lucide="bell"></i><em class="dot hidden" id="notifDot"></em></button>
+        <button class="icon-btn" id="btnTheme" title="Modo oscuro" aria-label="Cambiar tema"><i data-lucide="moon"></i></button>
+        <div class="profile" title="Perfil de demostración (simulación, sin autenticación real)"><span class="avatar">AD</span><div><strong>Admin demo</strong><small>Simulación local</small></div></div>
+        <span class="date-chip" id="todayChip"></span>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+      <!-- DASHBOARD -->
+      <section class="view active" id="view-dashboard" aria-label="Dashboard">
+        <div class="filters card">
+          <div class="field"><label for="fPeriodo">Periodo</label><select id="fPeriodo" class="input"><option value="">Todos</option></select></div>
+          <div class="field"><label for="fArea">Área</label><select id="fArea" class="input"><option value="">Todas</option></select></div>
+          <div class="field"><label for="fEspecialista">Especialista</label><select id="fEspecialista" class="input"><option value="">Todos</option></select></div>
+          <div class="field"><label for="fEstado">Estado</label><select id="fEstado" class="input"><option value="">Todos</option><option>Cumplido</option><option>En proceso</option><option>Pendiente</option><option>Crítico</option></select></div>
+          <button class="btn btn-outline" id="btnClearFilters"><i data-lucide="filter-x"></i>Limpiar</button>
+        </div>
+        <div class="stat-grid" id="statGrid"></div>
+        <div class="charts-grid">
+          <div class="card chart-card"><h3>Cumplimiento por especialista</h3><div class="chart-wrap"><canvas id="chEspecialista"></canvas></div></div>
+          <div class="card chart-card"><h3>Evolución del cumplimiento por periodo</h3><div class="chart-wrap"><canvas id="chPeriodos"></canvas></div></div>
+          <div class="card chart-card"><h3>Distribución por estado</h3><div class="chart-wrap"><canvas id="chEstados"></canvas></div></div>
+          <div class="card chart-card"><h3>Indicadores por área</h3><div class="chart-wrap"><canvas id="chAreas"></canvas></div></div>
+          <div class="card chart-card span-2"><h3>Tendencia general del desempeño</h3><div class="chart-wrap"><canvas id="chTendencia"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Indicadores recientes</h3><button class="btn btn-sm btn-outline" data-goto="indicadores">Ver todos</button></div>
+          <div class="table-wrap"><table class="table" id="tblRecent"><thead><tr><th>Código</th><th>Indicador</th><th>Especialista</th><th>Meta</th><th>Resultado</th><th>Cumplimiento</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
+          <p class="empty hidden" data-empty="tblRecent">Sin indicadores todavía. Crea el primero en el módulo Indicadores KPI.</p>
+        </div>
+      </section>
+
+      <!-- ESPECIALISTAS -->
+      <section class="view" id="view-especialistas" aria-label="Especialistas">
+        <div class="page-head"><div><h2>Gestión de Especialistas</h2><p class="muted">Administra los especialistas responsables de los indicadores de desempeño.</p></div><div class="row"><button class="btn btn-outline" id="btnSeedDsa" title="Cargar el organigrama de la Dirección de Servicios Académicos (10 personas)"><i data-lucide="network"></i>Cargar personal DSA</button><button class="btn btn-primary" id="btnNewEsp"><i data-lucide="plus"></i>Nuevo especialista</button></div></div>
+        <div class="filters card">
+          <label class="searchbox"><i data-lucide="search"></i><input id="espSearch" type="search" placeholder="Buscar por nombre…"></label>
+          <select id="espArea" class="input"><option value="">Todas las áreas</option></select>
+          <select id="espEstado" class="input"><option value="">Todos los estados</option><option>Activo</option><option>Inactivo</option></select>
+        </div>
+        <div class="card"><div class="table-wrap"><table class="table" id="tblEsp"><thead><tr><th>Código</th><th>Nombre</th><th>Correo</th><th>Área</th><th>Cargo</th><th>Estado</th><th>KPIs</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
+        <p class="empty hidden" data-empty="tblEsp">Sin especialistas registrados.</p></div>
+      </section>
+
+      <!-- INDICADORES -->
+      <section class="view" id="view-indicadores" aria-label="Indicadores">
+        <div class="page-head"><div><h2>Gestión de Indicadores KPI</h2><p class="muted">Registra, asigna y controla los indicadores de desempeño.</p></div><button class="btn btn-primary" id="btnNewKpi"><i data-lucide="plus"></i>Nuevo indicador</button></div>
+        <div class="filters card">
+          <label class="searchbox"><i data-lucide="search"></i><input id="kpiSearch" type="search" placeholder="Buscar indicadores…"></label>
+          <select id="kpiArea" class="input"><option value="">Todas las áreas</option></select>
+          <select id="kpiEstado" class="input"><option value="">Todos los estados</option><option>Cumplido</option><option>En proceso</option><option>Pendiente</option><option>Crítico</option></select>
+          <button class="btn btn-outline" id="btnExportKpi"><i data-lucide="download"></i>Exportar Excel</button>
+        </div>
+        <div class="card"><div class="table-wrap"><table class="table" id="tblKpi"><thead><tr><th>Código</th><th>Nombre</th><th>Especialista</th><th>Meta</th><th>Resultado</th><th>Cumplimiento</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
+        <p class="empty hidden" data-empty="tblKpi">Sin indicadores registrados.</p></div>
+      </section>
+
+      <!-- RESULTADOS -->
+      <section class="view" id="view-resultados" aria-label="Resultados">
+        <div class="page-head"><div><h2>Registro de Resultados KPI</h2><p class="muted">Selecciona el indicador, registra el resultado y el cumplimiento se calcula automáticamente.</p></div></div>
+        <div class="grid-2">
+          <form class="card form" id="formResultado" novalidate>
+            <div class="field"><label for="resEsp">Especialista *</label><select id="resEsp" class="input" required></select></div>
+            <div class="field"><label for="resKpi">Indicador *</label><select id="resKpi" class="input" required></select></div>
+            <div class="grid-2">
+              <div class="field"><label for="resPeriodo">Periodo evaluado *</label><select id="resPeriodo" class="input" required></select></div>
+              <div class="field"><label for="resFecha">Fecha de evaluación *</label><input id="resFecha" type="date" class="input" required></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label for="resMeta">Meta del periodo *</label><input id="resMeta" type="number" step="any" min="0" class="input" required></div>
+              <div class="field"><label for="resValor">Resultado obtenido *</label><input id="resValor" type="number" step="any" class="input" required></div>
+            </div>
+            <div class="field"><label for="resObs">Observaciones</label><textarea id="resObs" class="input" rows="2" maxlength="1000"></textarea></div>
+            <div class="field"><label for="resFile">Archivo de evidencia (opcional)</label><input id="resFile" type="file" class="input" accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.jpg,.jpeg,.png"></div>
+            <div class="calc-preview card-soft" id="calcPreview" aria-live="polite"><strong>Completa meta y resultado para ver el cálculo.</strong></div>
+            <div class="row"><button type="submit" class="btn btn-primary"><i data-lucide="save"></i>Guardar</button><button type="button" class="btn btn-ghost" id="btnResClear">Limpiar</button><button type="button" class="btn btn-outline" data-goto="dashboard">Cancelar</button></div>
+          </form>
+          <div class="card"><h3>Últimos resultados</h3><div class="table-wrap"><table class="table" id="tblRes"><thead><tr><th>Fecha</th><th>Indicador</th><th>Meta</th><th>Resultado</th><th>%</th><th></th></tr></thead><tbody></tbody></table></div></div>
+        </div>
+      </section>
+
+      <!-- IMPORTAR -->
+      <section class="view" id="view-importar" aria-label="Importar">
+        <div class="page-head"><div><h2>Importación de Indicadores</h2><p class="muted">Importa indicadores y resultados desde archivos Excel.</p></div><button class="btn btn-outline" id="btnTemplate"><i data-lucide="download"></i>Descargar plantilla</button></div>
+        <div class="card dropzone" id="dropzone" tabindex="0" role="button" aria-label="Zona de carga de archivo">
+          <i data-lucide="file-up"></i>
+          <p><strong>Arrastra tu archivo aquí</strong> o haz clic para seleccionarlo</p>
+          <p class="muted small">Formatos: .xlsx, .xls, .csv — máximo 5 MB</p>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+          <button class="btn btn-primary" id="btnPick">Seleccionar archivo</button>
+        </div>
+        <div class="card hidden" id="previewCard"><div class="card-head"><h3>Vista previa</h3><span class="muted small" id="previewInfo"></span></div>
+          <div class="grid-3" id="mapRow"></div>
+          <div class="table-wrap"><table class="table" id="tblPreview"><thead></thead><tbody></tbody></table></div>
+          <div class="row"><button class="btn btn-primary" id="btnConfirmImport"><i data-lucide="check"></i>Confirmar importación</button><button class="btn btn-ghost" id="btnCancelImport">Cancelar</button></div>
+          <p class="muted small" id="importErrors"></p>
+        </div>
+        <div class="card"><h3>Historial de importaciones</h3><div class="table-wrap"><table class="table" id="tblImp"><thead><tr><th>Fecha</th><th>Archivo</th><th>Válidos</th><th>Rechazados</th><th>Estado</th></tr></thead><tbody></tbody></table></div></div>
+      </section>
+
+      <!-- EVIDENCIAS -->
+      <section class="view" id="view-evidencias" aria-label="Evidencias">
+        <div class="page-head"><div><h2>Gestión de Evidencias</h2><p class="muted">Adjunta archivos a los indicadores. Se guardan en IndexedDB (límite por archivo: 8 MB).</p></div></div>
+        <div class="card dropzone" id="dropEv" tabindex="0" role="button" aria-label="Zona de carga de evidencias"><i data-lucide="paperclip"></i><p><strong>Arrastra evidencias aquí</strong> o haz clic para seleccionarlas</p><p class="muted small">PDF, Excel, Word, JPG, PNG — cada archivo máx. 8 MB</p><input type="file" id="evInput" multiple hidden accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.jpg,.jpeg,.png"><button class="btn btn-primary" id="btnPickEv">Seleccionar archivos</button></div>
+        <form class="filters card" id="evForm"><select id="evKpi" class="input" aria-label="Indicador asociado"><option value="">Sin asociar a indicador</option></select><input id="evDesc" class="input" placeholder="Descripción (opcional)" maxlength="200"></form>
+        <div class="card"><div class="table-wrap"><table class="table" id="tblEv"><thead><tr><th>Nombre</th><th>Tipo</th><th>Tamaño</th><th>Indicador</th><th>Fecha</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
+        <p class="empty hidden" data-empty="tblEv">Sin evidencias guardadas.</p></div>
+      </section>
+
+      <!-- REPORTES -->
+      <section class="view" id="view-reportes" aria-label="Reportes">
+        <div class="page-head"><div><h2>Reportes y Estadísticas</h2><p class="muted">Genera reportes filtrados y expórtalos en el navegador.</p></div></div>
+        <div class="filters card">
+          <select id="repTipo" class="input"><option value="general">Reporte general</option><option value="especialista">Por especialista</option><option value="area">Por área</option><option value="indicador">Por indicador</option><option value="cumplimiento">De cumplimiento</option><option value="criticos">Indicadores críticos</option><option value="periodo">Por periodo</option></select>
+          <input id="repDesde" type="date" class="input" aria-label="Fecha inicial"><input id="repHasta" type="date" class="input" aria-label="Fecha final">
+          <select id="repEspecialista" class="input"><option value="">Todos los especialistas</option></select>
+          <select id="repArea" class="input"><option value="">Todas las áreas</option></select>
+          <select id="repEstado" class="input"><option value="">Todos los estados</option><option>Cumplido</option><option>En proceso</option><option>Pendiente</option><option>Crítico</option></select>
+          <button class="btn btn-primary" id="btnGenRep"><i data-lucide="play"></i>Generar</button>
+        </div>
+        <div class="card"><div class="card-head"><h3 id="repTitle">Vista previa del reporte</h3><div class="row"><button class="btn btn-sm btn-outline" id="btnRepXlsx"><i data-lucide="sheet"></i>Excel</button><button class="btn btn-sm btn-outline" id="btnRepCsv"><i data-lucide="file-spreadsheet"></i>CSV</button><button class="btn btn-sm btn-outline" id="btnRepPdf"><i data-lucide="file-text"></i>PDF</button></div></div>
+        <div class="table-wrap"><table class="table" id="tblRep"><thead><tr><th>Código</th><th>Indicador</th><th>Especialista</th><th>Área</th><th>Meta</th><th>Resultado</th><th>%</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+        <p class="muted small" id="repMeta">Sin reporte generado.</p></div>
+      </section>
+
+      <!-- HISTORIAL -->
+      <section class="view" id="view-historial" aria-label="Historial">
+        <div class="page-head"><div><h2>Historial de Actividad</h2><p class="muted">Registro persistente de operaciones del sistema.</p></div><button class="btn btn-outline" id="btnClearHist"><i data-lucide="trash-2"></i>Limpiar historial</button></div>
+        <div class="filters card"><label class="searchbox"><i data-lucide="search"></i><input id="histSearch" type="search" placeholder="Buscar en historial…"></label><select id="histTipo" class="input"><option value="">Todos los eventos</option><option>crear</option><option>actualizar</option><option>eliminar</option><option>importar</option><option>respaldo</option><option>restaurar</option><option>resultado</option></select></div>
+        <div class="card"><div class="table-wrap"><table class="table" id="tblHist"><thead><tr><th>Fecha</th><th>Evento</th><th>Detalle</th></tr></thead><tbody></tbody></table></div></div>
+      </section>
+
+      <!-- NOTIFICACIONES -->
+      <section class="view" id="view-notificaciones" aria-label="Notificaciones">
+        <div class="page-head"><div><h2>Centro de Notificaciones</h2><p class="muted">Historial persistente de avisos del sistema.</p></div><button class="btn btn-outline" id="btnMarkRead"><i data-lucide="check-check"></i>Marcar todas como leídas</button></div>
+        <div class="card"><div id="notifList" class="notif-list"></div><p class="empty hidden" data-empty="notifList">Sin notificaciones.</p></div>
+      </section>
+
+      <!-- CONFIG -->
+      <section class="view" id="view-configuracion" aria-label="Configuración">
+        <div class="page-head"><div><h2>Configuración</h2><p class="muted">Preferencias guardadas en IndexedDB.</p></div></div>
+        <div class="notice card-soft"><i data-lucide="info"></i><p><strong>Aviso de versión local:</strong> Los datos se almacenan localmente en este navegador. No se sincronizan automáticamente con otros dispositivos. Se recomienda realizar copias de seguridad periódicas.</p></div>
+        <div class="grid-2">
+          <form class="card form" id="formConfig">
+            <h3>Institución</h3>
+            <div class="field"><label for="cfgInst">Nombre de la institución</label><input id="cfgInst" class="input" maxlength="120"></div>
+            <div class="field"><label for="cfgSys">Nombre del sistema</label><input id="cfgSys" class="input" maxlength="120"></div>
+            <div class="grid-2"><div class="field"><label for="cfgColor">Color principal</label><input id="cfgColor" type="color" class="input" value="#2563eb"></div>
+            <div class="field"><label for="cfgLogo">Logo (PNG/JPG)</label><input id="cfgLogo" type="file" class="input" accept=".png,.jpg,.jpeg,.svg"></div></div>
+            <h3>Umbrales de cumplimiento (%)</h3>
+            <div class="grid-2"><div class="field"><label for="cfgUmbralOk">Cumplido desde</label><input id="cfgUmbralOk" type="number" class="input" min="1" max="200" value="100"></div>
+            <div class="field"><label for="cfgUmbralProc">En proceso desde</label><input id="cfgUmbralProc" type="number" class="input" min="0" max="100" value="80"></div></div>
+            <div class="field"><label for="cfgAreas">Áreas institucionales (una por línea)</label><textarea id="cfgAreas" class="input" rows="3"></textarea></div>
+            <div class="field"><label for="cfgPeriodos">Periodos (uno por línea, ej. 2026-T1)</label><textarea id="cfgPeriodos" class="input" rows="3"></textarea></div>
+            <div class="field"><label for="cfgUnidades">Unidades de medida (una por línea)</label><textarea id="cfgUnidades" class="input" rows="2"></textarea></div>
+            <div class="row"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i>Guardar configuración</button><button class="btn btn-ghost" type="button" id="btnResetCfg">Restaurar valores</button></div>
+          </form>
+          <div class="card">
+            <h3>Copias de seguridad</h3>
+            <p class="muted small">Exporta todo (incluye evidencias si el tamaño lo permite) para cambiar de navegador o computadora.</p>
+            <div class="row"><button class="btn btn-outline" id="btnBackup"><i data-lucide="download"></i>Exportar respaldo JSON</button><label class="btn btn-outline" for="restoreInput"><i data-lucide="upload"></i>Importar respaldo</label><input type="file" id="restoreInput" accept=".json" hidden></div>
+            <div class="hidden" id="restorePreview"><h4>Vista previa de restauración</h4><pre id="restoreInfo" class="code"></pre><div class="row"><button class="btn btn-primary" id="btnDoRestore">Confirmar restauración</button><button class="btn btn-ghost" id="btnCancelRestore">Cancelar</button></div></div>
+            <p class="muted small" id="backupMsg"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- MODALES -->
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal" role="dialog" aria-modal="true" id="modalBox">
+    <div class="modal-head"><h3 id="modalTitle">Modal</h3><button class="icon-btn" id="modalClose" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+<div class="confirm-overlay hidden" id="confirmOverlay"><div class="confirm-box" role="alertdialog" aria-modal="true"><h3 id="confirmTitle">Confirmar</h3><p id="confirmMsg" class="muted"></p><div class="row end"><button class="btn btn-ghost" id="confirmNo">Cancelar</button><button class="btn btn-primary" id="confirmYes">Confirmar</button></div></div></div>
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script src="js/utils.js"></script>
+<script src="js/database.js"></script>
+<script src="js/notificaciones.js"></script>
+<script src="js/app.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/especialistas.js"></script>
+<script src="js/indicadores.js"></script>
+<script src="js/resultados.js"></script>
+<script src="js/importaciones.js"></script>
+<script src="js/evidencias.js"></script>
+<script src="js/reportes.js"></script>
+<script src="js/configuracion.js"></script>
+<script src="js/semilla-dsa.js"></script>
+</body>
+</html>
